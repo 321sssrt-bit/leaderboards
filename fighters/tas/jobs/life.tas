@@ -18,11 +18,11 @@ fn life_step(src: Bytes, mut dst: Bytes, size: i64) {
 
 pub fn job_life(seed: i64, size: i64, rounds: i64) -> i64 {
     let cells = size * size
-    var rng = kit_rng_new(seed)
+    var rng = KitRng.new(seed)
     var g0 = Bytes.zeroed(cells)
     var g1 = Bytes.zeroed(cells)
     for idx in 0..cells {
-        if (kit_roll(mut rng) >> 30) == 0 { g0[idx] = 1 }
+        if (rng.roll() >> 30) == 0 { g0[idx] = 1 }
     }
     for r in 0..rounds {
         if (r & 1) == 0 { life_step(g0, mut g1, size) } else { life_step(g1, mut g0, size) }

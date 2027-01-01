@@ -1,12 +1,12 @@
 use "kit.tas"
 
 pub fn job_matrix(seed: i64, n: i64, unused: i64) -> i64 {
-    var rng = kit_rng_new(seed)
+    var rng = KitRng.new(seed)
     let size = n * n
     var a = Vec[f64].with_capacity(size)
     var b = Vec[f64].with_capacity(size)
-    for i in 0..size { a.push(((kit_roll(mut rng) >> 8) % 1000) as f64) }
-    for i in 0..size { b.push(((kit_roll(mut rng) >> 8) % 1000) as f64) }
+    for i in 0..size { a.push(((rng.roll() >> 8) % 1000) as f64) }
+    for i in 0..size { b.push(((rng.roll() >> 8) % 1000) as f64) }
     var total = 0
     for i in 0..n {
         let row = i * n

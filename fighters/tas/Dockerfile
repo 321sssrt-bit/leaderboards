@@ -1,9 +1,9 @@
 FROM debian:trixie-slim AS toolchain
-ARG VERSION=6.114.514
+ARG VERSION=7.114.514
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates curl \
  && arch="$(uname -m)" \
  && case "$arch" in \
-      aarch64|arm64) target=linux-arm64; sha=6b2911fc2775647bb741a17edf2a46ec610992e0a248e464bc78ba4bb03fc27e ;; \
+      aarch64|arm64) target=linux-arm64; sha=c04aa4ddb0fe4c20576797443c23ec3cea90e827335563549714995ca18216d1 ;; \
       *) echo "unsupported arch: $arch" >&2; exit 1 ;; \
     esac \
  && tarball="tas-${VERSION}-${target}.tar.gz" \

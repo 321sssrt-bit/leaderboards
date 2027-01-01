@@ -19,19 +19,19 @@ fn insert(mut nodes: Vec[i64], root: i64, key: i64) -> i64 {
 }
 
 pub fn job_snapshots(seed: i64, n: i64, unused: i64) -> i64 {
-    var rng = kit_rng_new(seed)
+    var rng = KitRng.new(seed)
     var nodes = Vec.with_capacity(n * 20 + 1)
     nodes.push(0)
     var versions = Vec.with_capacity(n)
     var root = 0
     for i in 0..n {
-        root = insert(mut nodes, root, kit_roll(mut rng) >> 12)
+        root = insert(mut nodes, root, rng.roll() >> 12)
         versions.push(root)
     }
     var total = 0
     for i in 0..n {
-        var id = versions[kit_roll(mut rng) % n]
-        let k = kit_roll(mut rng) >> 12
+        var id = versions[rng.roll() % n]
+        let k = rng.roll() >> 12
         var last = 0
         while id != 0 && last != k {
             let node = nodes[id]

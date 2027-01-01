@@ -3,12 +3,12 @@ use "kit.tas"
 struct Edge { to: i64, cost: i64 }
 
 pub fn job_route(seed: i64, n: i64, unused: i64) -> i64 {
-    var rng = kit_rng_new(seed)
+    var rng = KitRng.new(seed)
     var edges = Vec[Edge].with_capacity(n * 5)
     for i in 0..n {
         for j in 0..4 {
-            let to = kit_roll(mut rng) % n
-            edges.push(Edge { to: to, cost: 1 + (kit_roll(mut rng) >> 24) })
+            let to = rng.roll() % n
+            edges.push(Edge { to: to, cost: 1 + (rng.roll() >> 24) })
         }
         edges.push(Edge { to: if i + 1 == n { 0 } else { i + 1 }, cost: 200 })
     }

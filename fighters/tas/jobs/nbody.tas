@@ -1,10 +1,11 @@
 use "kit.tas"
 use std.math
 
+const PI: f64 = 3.141592653589793
+
 pub fn job_nbody(seed: i64, steps: i64, unused: i64) -> i64 {
-    var rng = kit_rng_new(seed)
-    let pi = 3.141592653589793
-    let sun = 4.0 * pi * pi
+    var rng = KitRng.new(seed)
+    let sun = 4.0 * PI * PI
     var x = Vec[f64].zeroed(5)
     var y = Vec[f64].zeroed(5)
     var z = Vec[f64].zeroed(5)
@@ -15,7 +16,7 @@ pub fn job_nbody(seed: i64, steps: i64, unused: i64) -> i64 {
     m[0] = sun
     for i in 1..5 {
         let f = i as f64
-        let far = 3.0 * f + (kit_roll(mut rng) >> 24) as f64 / 256.0
+        let far = 3.0 * f + (rng.roll() >> 24) as f64 / 256.0
         x[i] = far
         z[i] = far / 16.0
         vy[i] = math.sqrt(sun / far)

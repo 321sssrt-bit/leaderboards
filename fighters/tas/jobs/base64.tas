@@ -1,9 +1,9 @@
 use "kit.tas"
 
 pub fn job_base64(seed: i64, n: i64, unused: i64) -> i64 {
-    var rng = kit_rng_new(seed)
+    var rng = KitRng.new(seed)
     var data = Bytes.with_capacity(n)
-    for i in 0..n { data.push(kit_roll(mut rng) >>> 24) }
+    for i in 0..n { data.push(rng.roll() >>> 24) }
     let encoded = std.encoding.base64_encode(data)
     let decoded = std.encoding.base64_decode(encoded)
     if decoded.len() != n { return 0 }

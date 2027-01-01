@@ -4,19 +4,19 @@ fn csv_table(mut rng: KitRng, n: i64) -> Bytes {
     var out = Bytes.with_capacity(n * 32 + 20)
     out.push_str("city,note,amount\n")
     for i in 0..n {
-        out.push_str(match kit_roll(mut rng) >>> 30 {
+        out.push_str(match rng.roll() >>> 30 {
             0 => "cairo", 1 => "lima", 2 => "oslo", _ => "tokyo"
         })
-        out.push(44)
-        let quoted = kit_roll(mut rng) >>> 31 == 1
+        out.push(',')
+        let quoted = rng.roll() >>> 31 == 1
         var note = Bytes.with_capacity(20)
-        push_word(mut rng, mut note)
-        if quoted { note.push_str(", \""); push_word(mut rng, mut note); note.push(34) }
+        rng.push_word(mut note)
+        if quoted { note.push_str(", \""); rng.push_word(mut note); note.push('"') }
         std.csv.push_field_bytes(mut out, note, 0, note.len())
-        out.push(44)
-        let amount = kit_roll(mut rng) >>> 20
+        out.push(',')
+        let amount = rng.roll() >>> 20
         push_uint(mut out, amount)
-        out.push(10)
+        out.push('\n')
     }
     out
 }
@@ -28,7 +28,7 @@ fn csv_field(raw: Bytes, mut p: i64) -> Bytes {
 }
 
 pub fn job_csv(seed: i64, n: i64, unused: i64) -> i64 {
-    var rng = kit_rng_new(seed)
+    var rng = KitRng.new(seed)
     let raw = csv_table(mut rng, n)
     var sums = Vec.zeroed(4)
     var p = 0
@@ -37,7 +37,7 @@ pub fn job_csv(seed: i64, n: i64, unused: i64) -> i64 {
         let f0 = csv_field(raw, mut p)
         let f1 = csv_field(raw, mut p)
         let f2 = csv_field(raw, mut p)
-        let city = match f0[0] { 99 => 0, 108 => 1, 111 => 2, _ => 3 }
+        let city = match f0[0] { 'c' => 0, 'l' => 1, 'o' => 2, _ => 3 }
         sums[city] += std.fmt.parse_i64_bytes(f2, 0, f2.len()) + f1.len()
     }
     var total = 0

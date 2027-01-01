@@ -15,7 +15,7 @@ fn vm_op(tok: str) -> i64 {
 pub fn job_vm(seed: i64, loops: i64, unused: i64) -> i64 {
     var ops = Vec.with_capacity(64)
     for tok in std.fmt.split_ws(vm_program()) {
-        if tok.byte_at(0) <= 57 { ops[ops.len() - 1] |= std.fmt.parse_i64(tok) }
+        if tok.byte_at(0) <= '9' { ops[ops.len() - 1] |= std.fmt.parse_i64(tok) }
         else { ops.push(vm_op(tok) << 32) }
     }
     var mem = Vec.zeroed(256)

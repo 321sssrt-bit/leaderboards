@@ -1,11 +1,11 @@
 use "kit.tas"
 
 pub fn job_squeeze(seed: i64, n: i64, unused: i64) -> i64 {
-    var rng = kit_rng_new(seed)
+    var rng = KitRng.new(seed)
     var data = Bytes.with_capacity(n)
     var counts = Vec.zeroed(16)
     for i in 0..n {
-        let b = (kit_roll(mut rng) & kit_roll(mut rng)) >> 28
+        let b = (rng.roll() & rng.roll()) >> 28
         data.push(b)
         counts[b] += 1
     }
