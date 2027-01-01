@@ -17,8 +17,7 @@ pub fn job_bigint(seed: i64, n: i64, rounds: i64) -> i64 {
     var total = 0
     for r in 0..rounds {
         let a = bigint_product(mut rng, n)
-        let b0 = bigint_product(mut rng, n)
-        let b = std.bigint.add(b0, one)
+        let b = std.bigint.add(bigint_product(mut rng, n), one)
         let c = std.bigint.mul(a, b)
         var dec = Bytes.with_capacity(c.len() * 8 + 2)
         std.bigint.to_bytes(c, mut dec)

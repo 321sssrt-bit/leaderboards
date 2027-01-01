@@ -17,11 +17,7 @@ pub fn job_lru(seed: i64, room: i64, steps: i64) -> i64 {
         var remove = key
         var value = values[key] - 1
         if value < 0 {
-            remove = root
-            if count == room {
-                remove = next[root]
-                values[remove] = 0
-            } else { count += 1 }
+            remove = if count == room { let old = next[root]; values[old] = 0; old } else { count += 1; root }
             values[key] = x + 1
             value = 1
         }

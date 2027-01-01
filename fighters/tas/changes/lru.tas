@@ -17,17 +17,11 @@ pub fn job_lru(seed: i64, room: i64, steps: i64) -> i64 {
         let key = (x >> 8) % root
         var remove = key
         var value = values[key] - 1
-        if value >= 0 && step - since[key] >= room {
-            value = 1
-            values[key] = x + 1
+        if value < 0 || step - since[key] >= room {
+            if value < 0 {
+                remove = if count == room { let old = next[root]; values[old] = 0; old } else { count += 1; root }
+            }
             since[key] = step
-        } else if value < 0 {
-            since[key] = step
-            remove = root
-            if count == room {
-                remove = next[root]
-                values[remove] = 0
-            } else { count += 1 }
             values[key] = x + 1
             value = 1
         }
