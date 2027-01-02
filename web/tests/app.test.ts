@@ -418,6 +418,37 @@ test('the rankings always stand beside the ring, for all six stats or one', asyn
   expect(text('.ranks .by')).toBe(english['axis.dev-loop'])
 })
 
+test('a click on a small chart opens the big one, where every logo is a link', async () => {
+  open()
+  await visit('#/rankings')
+  const card = $('.map')
+  const sheet = card.querySelector<HTMLDialogElement>('dialog')!
+  expect(card.querySelectorAll('.dots circle')).toHaveLength(raw.ladder.length)
+  expect(sheet.open).toBe(false)
+  card.querySelector<HTMLElement>('.grow')!.click()
+  await vi.advanceTimersByTimeAsync(20)
+  expect(sheet.open).toBe(true)
+  const links = [...sheet.querySelectorAll('.plot a')]
+  expect(links).toHaveLength(raw.ladder.length)
+  for (const a of links) expect(a.getAttribute('href')).toMatch(/^#\/fighter\//)
+  links[0]!.dispatchEvent(new Event('focus'))
+  await nextTick()
+  expect(sheet.querySelector('.tell a')!.getAttribute('href')).toBe(links[0]!.getAttribute('href'))
+  sheet.querySelector<HTMLElement>('.shut')!.click()
+  await vi.advanceTimersByTimeAsync(20)
+  expect(sheet.open).toBe(false)
+  expect(sheet.querySelector('.plot')).toBeNull()
+})
+
+test('another ladder starts at its top', async () => {
+  open()
+  await visit('#/rankings')
+  expect(all('.rungs .rung')).toHaveLength(raw.ladder.length)
+  $('.rungs').scrollTop = 500
+  await visit(`#/rankings/${raw.axes[2]!.id}`)
+  expect($('.rungs').scrollTop).toBe(0)
+})
+
 test('whoever lost can be played by hand, and the ladder does not care', async () => {
   // First against last: the first two can draw, and then nobody lost.
   open(published(), `?p1=${one}&p2=${raw.ladder.at(-1)!.id}`)
@@ -452,4 +483,10 @@ test('nobody swaps fighters in the middle of a game', async () => {
   expect($('.select')).toBeNull()
   await click('.controls .quit')
   expect($('.count')).toBeNull()
+})
+
+test('a pop-up shares its class with nothing else, so its frame stays its own', () => {
+  const files = import.meta.glob<string>('../src/**/*.{vue,css}', { query: '?raw', import: 'default', eager: true })
+  const users = Object.entries(files).filter(([, text]) => /class="[^"]*\bpopup\b(?!-)/.test(text)).map(([name]) => name.split('/').pop())
+  expect(users).toEqual(['SheetDialog.vue'])
 })
