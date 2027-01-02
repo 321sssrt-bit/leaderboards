@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onBeforeUnmount, onMounted } from 'vue'
 import { useArena } from '../composables/useArena'
+import { link } from '../lib/address'
 import { called } from '../lib/arena'
 import { copy } from '../lib/storage'
 import { t } from '../lib/words'
@@ -8,7 +9,7 @@ import PlayPad from './PlayPad.vue'
 
 /** Random draws the fighters here. The stage belongs to the whole page, so the page draws that. */
 const emit = defineEmits<{ random: [] }>()
-const { picks, picking, select, cancel, bout, play, shuffle, remember, announce } = useArena()
+const { picks, picking, select, cancel, bout, play, shuffle, remember, invite, announce } = useArena()
 const label = computed(() => t(({ idle: 'controls.fight', running: 'controls.skip', done: 'controls.rematch' } as const)[bout.status.value]))
 const playing = computed(() => play.status.value !== 'off')
 /** Whoever just watched their language lose gets an offer. */
@@ -21,7 +22,7 @@ const grudge = computed(() => {
 
 async function share() {
   remember()
-  if (await copy(window.location.href)) announce(t('share.done'), t('share.done.text', { one: called(picks[0], picks[1]), two: called(picks[1], picks[0]) }))
+  if (await copy(invite())) announce(t('share.done'), t('share.done.text', { one: called(picks[0], picks[1]), two: called(picks[1], picks[0]) }))
   else announce(t('share.failed'), t('share.failed.text'))
 }
 
@@ -45,8 +46,8 @@ onBeforeUnmount(() => document.removeEventListener('keydown', press))
 <template>
   <div v-if="playing" class="controls playing"><PlayPad /></div>
   <div v-else class="controls">
-    <button type="button" class="fight" data-key="F" aria-keyshortcuts="F" :disabled="!!picking" @click="bout.fight"><span :key="label">{{ label }}</span></button>
-    <button type="button" class="play" :class="{ grudge }" data-key="P" aria-keyshortcuts="P" :disabled="!!picking" @click="play.start()">
+    <button type="button" class="fight" :data-punch="bout.status.value === 'running' ? undefined : ''" data-key="F" aria-keyshortcuts="F" :disabled="!!picking" @click="bout.fight"><span :key="label">{{ label }}</span></button>
+    <button type="button" class="play" data-punch :class="{ grudge }" data-key="P" aria-keyshortcuts="P" :disabled="!!picking" @click="play.start()">
       <span v-if="grudge" key="grudge"><small>{{ t('play.pity', grudge) }}</small>{{ t('play.revenge', grudge) }}</span>
       <span v-else key="plain">{{ t('play.start') }}</span>
     </button>
@@ -55,7 +56,7 @@ onBeforeUnmount(() => document.removeEventListener('keydown', press))
     <button type="button" class="share" @click="share">{{ t('controls.share') }}</button>
     <slot />
     <!-- Only inside a post: the whole site. -->
-    <a class="whole" href="./" target="_blank" rel="noopener">Compiler<b>Bench</b></a>
+    <a class="whole" :href="link('arena')" target="_blank" rel="noopener">Compiler<b>Bench</b></a>
   </div>
 </template>
 
@@ -104,13 +105,13 @@ onBeforeUnmount(() => document.removeEventListener('keydown', press))
   }
 
   .controls > button {
-    padding-inline: .8rem;
-    font-size: .82rem;
+    padding-inline: .7rem;
+    font-size: .8rem;
   }
 
   .controls .fight {
-    min-width: 7.5rem;
-    padding-inline: 1rem;
+    min-width: 6.4rem;
+    padding-inline: .8rem;
     font-size: 1rem;
   }
 
@@ -129,11 +130,22 @@ onBeforeUnmount(() => document.removeEventListener('keydown', press))
   }
 
   .controls .stages button {
-    width: 3.5rem;
+    width: 3.05rem;
   }
 
   .controls .stages span {
     font-size: .5rem;
+  }
+}
+
+@media (min-width:76.01rem) and (max-width:80rem) {
+  :root .controls > button {
+    padding-inline: .5rem;
+    font-size: .74rem;
+  }
+
+  .controls .fight {
+    min-width: 0;
   }
 }
 

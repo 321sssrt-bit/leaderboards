@@ -13,7 +13,8 @@ import SkinPicker from '../components/SkinPicker.vue'
 import SpeedLines from '../components/SpeedLines.vue'
 import { useArena } from '../composables/useArena'
 import { useTween } from '../composables/useTween'
-import { aboutOf, beltsOf, called, counts, field, find, headline, kitOf, margin, place, reach, shown, team } from '../lib/arena'
+import { link, visit } from '../lib/address'
+import { aboutOf, beltsOf, called, counts, field, find, headline, kitOf, margin, place, reach, shown, slug, team } from '../lib/arena'
 import { deliver, poster, record, tally } from '../lib/poster'
 import { parcel } from '../lib/packages'
 import { match } from '../lib/score'
@@ -189,7 +190,7 @@ function demo(n: number) {
 function fight(rival: Fighter) {
   seat(me.value, rival)
   eager.value = true
-  window.location.hash = '#/'
+  visit(link('arena'))
 }
 /** The picture is being drawn. */
 const drawing = ref(false)
@@ -206,7 +207,7 @@ async function save() {
   }
   drawing.value = false
 }
-const dress = (skin: Fighter) => { window.location.hash = `#/fighter/${skin.id}` }
+const dress = (skin: Fighter) => { visit(link('fighter', slug(data, skin))) }
 onMounted(() => {
   if (sparks.value) show = createShow(sparks.value)
   // The logo is still flying in from the last page. The moves start once it has landed.
@@ -225,8 +226,8 @@ onBeforeUnmount(() => {
       <div ref="box" class="front" :class="{ bizarre, acting: playing >= 0 || bizarre }">
         <PlaceShot :stage="stage" :w="1180" :h="440" />
         <nav class="flip" :aria-label="t('page.others')">
-          <a :href="`#/fighter/${prev!.lang}`"><i aria-hidden="true">‹</i><LogoMark :fighter="prev!" :data-face="null" /><span>{{ prev!.name }}</span></a>
-          <a :href="`#/fighter/${next!.lang}`"><span>{{ next!.name }}</span><LogoMark :fighter="next!" :data-face="null" /><i aria-hidden="true">›</i></a>
+          <a :href="link('fighter', prev!.lang)"><i aria-hidden="true">‹</i><LogoMark :fighter="prev!" :data-face="null" /><span>{{ prev!.name }}</span></a>
+          <a :href="link('fighter', next!.lang)"><span>{{ next!.name }}</span><LogoMark :fighter="next!" :data-face="null" /><i aria-hidden="true">›</i></a>
         </nav>
         <canvas ref="sparks" class="fx" aria-hidden="true" />
         <div class="solo">
@@ -251,11 +252,11 @@ onBeforeUnmount(() => {
           </div>
           <p v-else class="how">{{ t('page.nobouts') }}</p>
           <ul v-if="belts.length" class="trophies" :aria-label="t('page.belts')">
-            <li v-for="{ axis, i } in belts" :key="i"><a :href="`#/rankings/${axis.id}`" :title="headline(data, find(data, data.holders[i]!)!, i)"><BeltPlate :holder="me" /><b>{{ t(`axis.${axis.id}.belt`) }}</b></a></li>
+            <li v-for="{ axis, i } in belts" :key="i"><a :href="link('rankings', axis.id)" :title="headline(data, find(data, data.holders[i]!)!, i)"><BeltPlate :holder="me" /><b>{{ t(`axis.${axis.id}.belt`) }}</b></a></li>
           </ul>
           <div class="acts">
-            <button v-if="duels[0]" type="button" class="go" @click="fight(duels[0].rival)">{{ t('page.fight', { name: called(duels[0].rival, me) }) }}</button>
-            <button type="button" class="go quiet poster" :disabled="drawing" @click="save()">{{ t('page.poster') }}</button>
+            <button v-if="duels[0]" type="button" class="go" data-punch @click="fight(duels[0].rival)"><span>{{ t('page.fight', { name: called(duels[0].rival, me) }) }}</span></button>
+            <button type="button" class="go quiet poster" :disabled="drawing" :aria-label="t('page.poster')" @click="save()"><span>{{ t('page.poster') }}</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3V15M6.500 10L12 15.500 17.500 10M4 20H20" /></svg></button>
           </div>
         </div>
         <div class="shape">
@@ -323,10 +324,10 @@ onBeforeUnmount(() => {
     <ul class="duels">
       <li v-for="d in duels" :key="d.rival.id" :style="{ '--d': d.rival.color }">
         <LogoMark :fighter="d.rival" :data-face="null" />
-        <span><a :href="`#/fighter/${d.rival.id}`">{{ called(d.rival, me) }}</a><small>{{ d.how }}</small></span>
+        <span><a :href="link('fighter', slug(data, d.rival))">{{ called(d.rival, me) }}</a><small>{{ d.how }}</small></span>
         <span class="tug" :class="{ blank: d.score === null }"><s :style="{ transform: `scaleX(${(d.score ?? 50) / 100})` }" /></span>
         <b>{{ d.score === null ? '?' : d.score.toFixed(0) }}</b>
-        <button type="button" class="go" :aria-label="t('page.fight', { name: called(d.rival, me) })" @click="fight(d.rival)">{{ t('controls.fight') }}</button>
+        <button type="button" class="go" data-punch :aria-label="t('page.fight', { name: called(d.rival, me) })" @click="fight(d.rival)">{{ t('controls.fight') }}</button>
       </li>
     </ul>
   </article>
@@ -452,7 +453,7 @@ onBeforeUnmount(() => {
 }
 
 .solo .puppet {
-  cursor: pointer;
+  cursor: var(--press);
 }
 
 .solo .bubble {
@@ -567,6 +568,14 @@ onBeforeUnmount(() => {
   font-size: .84rem;
 }
 
+.poster svg {
+  display: none;
+  width: 1rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.6;
+}
+
 .links {
   margin-top: .8rem;
 }
@@ -597,7 +606,7 @@ onBeforeUnmount(() => {
   border: 1px solid var(--border);
   border-radius: .4rem;
   background: var(--bg);
-  cursor: pointer;
+  cursor: var(--press);
 }
 
 .trophies {
@@ -714,7 +723,7 @@ onBeforeUnmount(() => {
   background: radial-gradient(9rem circle at var(--mx, 50%) var(--my, 0%), color-mix(in srgb, var(--c) var(--shine, 0%), transparent), transparent 72%), var(--card);
   color: var(--ink);
   text-align: left;
-  cursor: pointer;
+  cursor: var(--press);
 }
 
 .moveset .icon {
@@ -854,7 +863,74 @@ onBeforeUnmount(() => {
   }
 
   .bill {
-    padding: 1.6rem 1.2rem 1.4rem;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    column-gap: .8rem;
+    padding: 1.6rem 1.2rem .6rem;
+  }
+
+  /* One line for the rank, the colour and the buttons, so the radar starts sooner. Skins get the next one. */
+  .bill > * {
+    order: 2;
+    width: 100%;
+  }
+
+  .bill .rank {
+    display: contents;
+  }
+
+  .bill .acts {
+    order: 0;
+    flex: 1 1 0;
+    min-width: 0;
+    flex-wrap: nowrap;
+    justify-content: flex-end;
+    gap: .5rem;
+    margin: 0 .15rem 0 0;
+  }
+
+  .bill .skins {
+    order: 1;
+    width: 100%;
+    margin-top: .7rem;
+  }
+
+  .bill h1 {
+    margin-top: .6rem;
+  }
+
+  .acts .go {
+    min-width: 0;
+    min-height: 2rem;
+    padding: .3rem .65rem;
+    font-size: .74rem;
+  }
+
+  .acts .go span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    line-height: 1.3;
+  }
+
+  /* They look small, and a thumb still hits them. */
+  .acts .go::after {
+    content: "";
+    position: absolute;
+    inset: -.4rem -.2rem;
+  }
+
+  .acts .poster {
+    flex: none;
+  }
+
+  .poster svg {
+    display: block;
+  }
+
+  .poster span {
+    display: none;
   }
 
   .solo .puppet {
@@ -1058,7 +1134,7 @@ onBeforeUnmount(() => {
 }
 
 .workout tbody tr {
-  cursor: pointer;
+  cursor: var(--press);
 }
 
 .workout tbody button {
@@ -1068,7 +1144,7 @@ onBeforeUnmount(() => {
   background: none;
   color: inherit;
   font: inherit;
-  cursor: pointer;
+  cursor: var(--press);
 }
 
 .workout tbody tr:is(:hover, .on) :is(button, td) {
