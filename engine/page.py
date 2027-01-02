@@ -6,7 +6,7 @@ import json
 import re
 import shutil
 
-from engine import bench, report, roster, share
+from engine import bench, report, roster, share, snippets
 
 DOCS = bench.ROOT / "docs"
 TITLE = "CompilerBench | The programming language arena"
@@ -61,7 +61,7 @@ def build(measured):
 <style>{colors()}{BAR}</style>
 <link rel="preload" href="{css}" as="style">
 {fonts}
-<script defer src="{stamp('app.js')}" data-ring="{stamp('ring.js')}" data-sound="{stamp('sound.js')}" data-words="{stamp('words/*.js')}"></script>
+<script defer src="{stamp('app.js')}" data-ring="{stamp('ring.js')}" data-sound="{stamp('sound.js')}" data-colours="{stamp('colours.js')}" data-words="{stamp('words/*.js')}" data-code="{snippets.address()}"></script>
 <script>{(DOCS / "assets/early.js").read_text().strip()}</script>
 </head>
 <body>
@@ -91,6 +91,7 @@ def preview(path, to=bench.ROOT / ".work" / "local"):
     pages = {"index.html": build(measured), "results/index.html": report.build(measured)}
     for folder in ("assets", "audio", "images"):
         shutil.copytree(DOCS / folder, to / folder, dirs_exist_ok=True)
+    snippets.write(to)
     for name, text in pages.items():
         (to / name).parent.mkdir(parents=True, exist_ok=True)
         (to / name).write_text(text)
@@ -110,6 +111,8 @@ def render(check=False):
             path.parent.mkdir(exist_ok=True)
             path.write_text(text)
             print(f"Wrote {name}.")
+    if not check:
+        snippets.write(DOCS)
     if not stale:
         print("The pages and the README are up to date.")
     return int(check and bool(stale))

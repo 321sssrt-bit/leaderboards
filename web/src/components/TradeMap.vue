@@ -17,6 +17,7 @@ const at = (axis: AxisId) => data.axes.findIndex((a) => a.id === axis)
 const [x, y] = [at('peak'), at(props.axis)]
 /** What the numbers along an axis are. */
 const meaning = (id: AxisId) => t(`rank.maps.${id}` as Token)
+const card = ref<HTMLElement>()
 const small = ref<InstanceType<typeof TradePlot>>()
 const open = ref(false)
 const hot = ref<string | null>(null)
@@ -33,25 +34,26 @@ function show() {
 </script>
 
 <template>
-  <figure class="map" @pointermove="small?.seek($event)" @pointerleave="hot = null">
-    <figcaption><b>{{ t(`axis.${axis}`) }}</b>
+  <figure ref="card" class="map" :class="{ away: open }" @pointermove="small?.seek($event)" @pointerleave="hot = null">
+    <figcaption><b><span data-share="title">{{ t(`axis.${axis}`) }}</span></b>
       <button type="button" class="grow" :aria-label="t('rank.maps.open', { axis: t(`axis.${axis}`) })" @click="show"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4H20V10M20 4L13.500 10.500M10 20H4V14M4 20L10.500 13.500" /></svg></button>
     </figcaption>
-    <small>{{ meaning(axis) }}</small>
+    <small><span data-share="meaning">{{ meaning(axis) }}</span></small>
     <TradePlot ref="small" :hot="open ? null : hot" :axis="axis" :wide="320" :high="206" @update:hot="hot = $event" />
-    <p><span v-if="picked && !open"><em :style="{ '--c': picked.color }">{{ picked.name }}</em> {{ reading(data, picked, y) }} · {{ headline(data, picked, x) }}</span><b>{{ t('axis.peak') }}</b></p>
+    <p><span v-if="picked && !open"><em :style="{ '--c': picked.color }">{{ picked.name }}</em> {{ reading(data, picked, y) }} · {{ headline(data, picked, x) }}</span><b><span data-share="peak">{{ t('axis.peak') }}</span></b></p>
 
-    <SheetDialog v-model:open="open" class="big-map" :label="t('rank.maps.alt', { axis: t(`axis.${axis}`) })" @pointermove.stop @close="hot = null">
-      <template #title>{{ t(`axis.${axis}`) }} <small>× {{ t('axis.peak') }}</small></template>
-      <p class="tell">
+    <SheetDialog v-model:open="open" class="big-map" :from="() => card" :label="t('rank.maps.alt', { axis: t(`axis.${axis}`) })" @pointermove.stop @close="hot = null">
+      <template #title><span data-share="title">{{ t(`axis.${axis}`) }}</span> <small data-late>× {{ t('axis.peak') }}</small></template>
+      <p class="tell" data-late>
         <template v-if="picked"><a :href="`#/fighter/${picked.lang}`" :style="{ '--c': picked.color }"><LogoMark :fighter="picked" :data-face="null" />{{ picked.name }}</a><span>{{ t(`axis.${axis}`) }} <b>{{ reading(data, picked, y) }}</b><template v-if="!unitOf(data, y)"> · {{ headline(data, picked, y) }}</template></span><span>{{ t('axis.peak') }} <b>{{ headline(data, picked, x) }}</b></span></template>
         <template v-else>{{ t('rank.maps.about') }}</template>
       </p>
-      <p class="up"><b>{{ t(`axis.${axis}`) }}</b> {{ meaning(axis) }}</p>
+      <p class="up"><b data-late>{{ t(`axis.${axis}`) }}</b> <span data-share="meaning">{{ meaning(axis) }}</span></p>
       <TradePlot v-model:hot="hot" big :axis="axis" v-bind="room" />
-      <p class="right">{{ meaning('peak') }} <b>{{ t('axis.peak') }}</b></p>
-      <h3>{{ t('rank.maps.edge') }}</h3>
-      <ul><li v-for="f in edge" :key="f.id"><a :href="`#/fighter/${f.lang}`" :class="{ hot: hot === f.id }" :style="{ '--c': f.color }" @pointerenter="hot = f.id" @pointerleave="hot = null" @focus="hot = f.id" @blur="hot = null"><LogoMark :fighter="f" :data-face="null" />{{ f.name }}</a></li></ul>
+      <p class="right"><span data-late>{{ meaning('peak') }}</span> <b><span data-share="peak">{{ t('axis.peak') }}</span></b></p>
+      <h3 data-late>{{ t('rank.maps.pareto') }}</h3>
+      <p class="why" data-late>{{ t('rank.maps.edge') }}</p>
+      <ul data-late><li v-for="f in edge" :key="f.id"><a :href="`#/fighter/${f.lang}`" :class="{ hot: hot === f.id }" :style="{ '--c': f.color }" @pointerenter="hot = f.id" @pointerleave="hot = null" @focus="hot = f.id" @blur="hot = null"><LogoMark :fighter="f" :data-face="null" />{{ f.name }}</a></li></ul>
     </SheetDialog>
   </figure>
 </template>
@@ -90,7 +92,7 @@ function show() {
   margin-bottom: .5rem;
 }
 
-.map > p span {
+.map > p > span {
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -142,8 +144,8 @@ function show() {
   color: var(--teal);
 }
 
-.map > p b::after,
-.big-map .right b::after {
+.map > p b span::after,
+.big-map .right b span::after {
   content: " →";
   color: var(--teal);
 }
@@ -198,13 +200,67 @@ function show() {
 }
 
 @media (hover:hover) {
-  .map:hover {
-    border-color: var(--teal);
-    box-shadow: 0 0 1.2rem color-mix(in srgb, var(--glow) 42%, transparent);
+  .map:not(.away):hover {
+    z-index: 1;
+    border-color: color-mix(in srgb, var(--teal) 70%, #fff);
+    box-shadow: 0 .9rem 1.6rem rgb(0 0 0/.45), 0 0 1.8rem color-mix(in srgb, var(--glow) 60%, transparent);
   }
 
-  .map:hover .grow {
+  .map:not(.away):hover :is(.grow, figcaption > b) {
     color: var(--teal);
+  }
+
+  .map:not(.away):hover .plot .edge:not(.halo) {
+    stroke-width: 2.6;
+  }
+
+  .map:not(.away):hover .plot .halo {
+    stroke-width: 11;
+    stroke-opacity: .34;
+  }
+}
+
+/* It has become the window. Its place stays empty until it comes back. */
+.map.away {
+  opacity: 0;
+}
+
+/* Four brackets lock on to the card somebody aims at. */
+.map::before {
+  --b: linear-gradient(var(--teal), var(--teal));
+  content: "";
+  position: absolute;
+  inset: .5rem;
+  background:
+    var(--b) 0 0/1.3rem 3px, var(--b) 0 0/3px 1.3rem,
+    var(--b) 100% 0/1.3rem 3px, var(--b) 100% 0/3px 1.3rem,
+    var(--b) 0 100%/1.3rem 3px, var(--b) 0 100%/3px 1.3rem,
+    var(--b) 100% 100%/1.3rem 3px, var(--b) 100% 100%/3px 1.3rem;
+  background-repeat: no-repeat;
+  filter: drop-shadow(0 0 5px var(--glow));
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* And light runs over it once. */
+.map::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(105deg, transparent 42%, rgb(255 255 255/.13) 50%, transparent 58%) 130% 0/260% 100% no-repeat;
+  pointer-events: none;
+}
+
+.map:focus-within:not(.away)::before {
+  inset: -.45rem;
+  opacity: 1;
+}
+
+@media (hover:hover) {
+  .map:not(.away):hover::before {
+    inset: -.45rem;
+    opacity: 1;
   }
 }
 
@@ -247,9 +303,36 @@ function show() {
 }
 
 .big-map h3 {
-  margin: .7rem 0 .5rem;
+  display: flex;
+  align-items: center;
+  gap: .6rem;
+  margin: .6rem 0 0;
+  color: var(--ink);
+  font: italic 900 1.15rem/1.2 var(--shout);
+  text-transform: uppercase;
+}
+
+/* The same slash as in front of every heading on the page, and a line in the colour of the edge. */
+.big-map h3::before {
+  content: "";
+  width: .3rem;
+  height: 1.05rem;
+  background: var(--teal);
+  box-shadow: 0 0 .7rem var(--glow);
+  transform: skewX(-14deg);
+}
+
+.big-map h3::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: linear-gradient(90deg, color-mix(in srgb, var(--teal) 60%, transparent), transparent);
+}
+
+.big-map .why {
+  margin: .1rem 0 .5rem;
   color: var(--muted);
-  font: 700 .86rem/1.2 var(--body);
+  font: 600 .84rem/1.35 var(--body);
 }
 
 .big-map ul {
@@ -286,9 +369,44 @@ function show() {
 }
 
 @media (prefers-reduced-motion:no-preference) {
-  .map,
-  .map .grow {
-    transition: border-color .18s, box-shadow .18s, color .18s;
+  .map {
+    transition: border-color .18s, box-shadow .22s, transform .26s cubic-bezier(.3, 1.7, .5, 1);
+  }
+
+  .map::before {
+    transition: inset .26s cubic-bezier(.3, 1.7, .5, 1), opacity .12s;
+  }
+
+  .map .grow,
+  .map .grow svg,
+  .map figcaption > b,
+  .map .plot .edge {
+    transition: color .18s, transform .26s cubic-bezier(.3, 1.8, .5, 1), stroke-width .2s;
+  }
+
+  @media (hover:hover) {
+    .map:not(.away):hover {
+      transform: translateY(-.4rem) scale(1.02);
+    }
+
+    .map:not(.away):hover::after {
+      background-position: -40% 0;
+      transition: background-position .6s ease-out;
+    }
+
+    /* Not the button itself: a transform would pull its edges in from the card to the icon. */
+    .map:not(.away):hover .grow svg {
+      transform: scale(1.35);
+    }
+
+    .map:not(.away):hover figcaption > b {
+      transform: translateX(.25rem);
+    }
+  }
+
+  .map:not(.away):active {
+    transform: translateY(0) scale(.98);
+    transition-duration: .08s;
   }
 }
 </style>

@@ -1,18 +1,21 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import BeltPlate from '../components/BeltPlate.vue'
+import JobDetail from '../components/JobDetail.vue'
 import LogoMark from '../components/LogoMark.vue'
 import PuppetSprite from '../components/PuppetSprite.vue'
 import RadarChart from '../components/RadarChart.vue'
 import PlaceShot from '../components/PlaceShot.vue'
 import MenaceMarks from '../components/MenaceMarks.vue'
 import MoveIcon from '../components/MoveIcon.vue'
+import SheetDialog from '../components/SheetDialog.vue'
 import SkinPicker from '../components/SkinPicker.vue'
 import SpeedLines from '../components/SpeedLines.vue'
 import { useArena } from '../composables/useArena'
 import { useTween } from '../composables/useTween'
 import { aboutOf, beltsOf, called, counts, field, find, headline, kitOf, margin, place, reach, shown, team } from '../lib/arena'
 import { deliver, poster, record, tally } from '../lib/poster'
+import { parcel } from '../lib/packages'
 import { match } from '../lib/score'
 import { quip } from '../lib/showtime'
 import { calm } from '../lib/storage'
@@ -65,13 +68,34 @@ const duels = computed(() => [...data.fighters.filter((f) => f.lang !== lang), .
 
 /** Speed against the fastest anybody managed, on a log scale: a tenth of the speed is half a bar. */
 const quickest = Object.fromEntries(Object.values(data.groups).flat().map((job) => [job, Math.min(...data.skins.flatMap((f) => f.skin.more?.jobs[job]?.[0] ?? []))]))
+/** How much code a program is. Not known when several share a file. */
+const wrote = (name: string) => (me.value.source?.programs[name] ? count(me.value.source.programs[name]) : '–')
 const jobs = computed(() => {
   const more = me.value.skin.more
   return more ? Object.entries(data.groups).map(([group, names]) => ({ group, rows: names.map((name) => {
     const [warm, memory, first] = more.jobs[name]!
-    return { name, warm: shown(warm, 'ms'), first: shown(first, 'ms'), memory: shown(memory, 'MiB'), fill: Math.max(0.02, 1 - Math.log10(warm / quickest[name]!) / 2) }
+    return { name, tokens: wrote(name), warm: shown(warm, 'ms'), first: shown(first, 'ms'), memory: shown(memory, 'MiB'), fill: Math.max(0.02, 1 - Math.log10(warm / quickest[name]!) / 2) }
   }) })) : []
 })
+/** The job somebody opened. */
+const job = ref<string | null>(null)
+const detail = ref<InstanceType<typeof JobDetail>>()
+const programs = [...Object.values(data.groups).flat(), ...data.chores]
+/** The card the open program is on. */
+const cards = ref<HTMLElement>()
+const home = () => cards.value?.querySelector<HTMLElement>('tr.on')?.closest('table') ?? lastCard
+let lastCard: HTMLElement | null = null
+watch(job, () => { lastCard = home() }, { flush: 'post' })
+const beside = (way: number) => programs[(programs.indexOf(job.value ?? '') + way + programs.length) % programs.length]!
+/** Left and right for the program, up and down for the language. In the code the arrows scroll. */
+function steer(e: KeyboardEvent) {
+  const way = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]
+  if (!way || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey || (e.target as Element).closest('pre')) return
+  e.preventDefault()
+  e.stopPropagation()
+  if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') job.value = beside(way)
+  else detail.value?.step(way)
+}
 const extras = computed(() => {
   const { more } = me.value.skin
   const { source } = me.value
@@ -89,9 +113,9 @@ const extras = computed(() => {
     const [app, runtime] = more.disk
     rows.push(['page.more.ship', [1, 10, 100].map((n) => shown(app + runtime / n, 'MiB')).join(' · ')])
   }
-  rows.push(['page.more.packages', more.packages.join(', ') || t('page.more.packages.none')])
   return rows
 })
+const packages = computed(() => me.value.skin.more?.packages.map((line) => ({ line, ...parcel(line) })) ?? [])
 
 const hero = ref<InstanceType<typeof PuppetSprite>>()
 const box = ref<HTMLElement>()
@@ -262,19 +286,33 @@ onBeforeUnmount(() => {
 
     <template v-if="jobs.length">
       <h2 class="shelf-title">{{ t('page.jobs') }}</h2>
-      <p class="about">{{ t('page.jobs.about') }}</p>
-      <div class="workout">
+      <p class="about">{{ t('page.jobs.about') }} {{ t('page.jobs.tokens') }} {{ t('page.jobs.click') }}</p>
+      <div ref="cards" class="workout">
         <table v-for="g in jobs" :key="g.group">
-          <thead><tr><th scope="col">{{ t(`part.${g.group}` as Token) }}</th><th scope="col">{{ t('page.job.warm') }}</th><th scope="col">{{ t('page.job.first') }}</th><th scope="col">{{ t('page.job.memory') }}</th></tr></thead>
-          <tbody><tr v-for="r in g.rows" :key="r.name">
-            <th scope="row" :title="t(`job.${r.name}` as Token)">{{ r.name }}<i class="meter"><s :style="{ transform: `scaleX(${r.fill})` }" /></i></th><td>{{ r.warm }}</td><td>{{ r.first }}</td><td>{{ r.memory }}</td>
+          <thead><tr><th scope="col">{{ t(`part.${g.group}` as Token) }}</th><th scope="col">{{ t('page.job.warm') }}</th><th scope="col">{{ t('page.job.first') }}</th><th scope="col">{{ t('page.job.memory') }}</th><th scope="col">{{ t('page.job.tokens') }}</th></tr></thead>
+          <tbody><tr v-for="r in g.rows" :key="r.name" :class="{ on: job === r.name }" @click="job = job === r.name ? null : r.name">
+            <th scope="row" :title="t(`job.${r.name}` as Token)"><button type="button" :aria-expanded="job === r.name">{{ r.name }}</button><i class="meter"><s :style="{ transform: `scaleX(${r.fill})` }" /></i></th><td>{{ r.warm }}</td><td>{{ r.first }}</td><td>{{ r.memory }}</td><td>{{ r.tokens }}</td>
+          </tr></tbody>
+        </table>
+        <table class="chores">
+          <thead><tr><th scope="col">{{ t('rules.chores') }}</th><th scope="col">{{ t('page.job.untimed') }}</th><th scope="col">{{ t('page.job.tokens') }}</th></tr></thead>
+          <tbody><tr v-for="name in data.chores" :key="name" :class="{ on: job === name }" @click="job = job === name ? null : name">
+            <th scope="row"><button type="button" :aria-expanded="job === name">{{ name }}</button></th><td>{{ t(`job.${name}` as Token) }}</td><td>{{ wrote(name) }}</td>
           </tr></tbody>
         </table>
       </div>
+      <SheetDialog class="one-job" :open="!!job" :label="job ?? ''" :from="home" @update:open="job = null" @keydown="steer">
+        <template #title><span :key="job ?? ''">{{ job }} <small>{{ t(`job.${job}` as Token) }}</small></span><i>{{ programs.indexOf(job ?? '') + 1 }} / {{ programs.length }}</i></template>
+        <template #before><button v-if="job" type="button" class="go quiet turn prev" :aria-label="t('page.job.prev', { name: beside(-1) })" @click="job = beside(-1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 3L3 12L13 21V15.500L21 21V3L13 8.500Z" /></svg><span>{{ beside(-1) }}</span></button></template>
+        <template #tools><button v-if="job" type="button" class="go quiet turn next" :aria-label="t('page.job.next', { name: beside(1) })" @click="job = beside(1)"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 3L21 12L11 21V15.500L3 21V3L11 8.500Z" /></svg><span>{{ beside(1) }}</span></button></template>
+        <JobDetail v-if="job" ref="detail" :fighter="me" :job="job" class="roomy" />
+      </SheetDialog>
     </template>
     <template v-if="extras.length || me.code || me.url">
       <h2 class="shelf-title">{{ t('page.more') }}</h2>
-      <dl v-if="extras.length" class="extras"><div v-for="[key, value] in extras" :key="key"><dt>{{ t(key) }}</dt><dd>{{ value }}</dd></div></dl>
+      <dl v-if="extras.length" class="extras"><div v-for="[key, value] in extras" :key="key"><dt>{{ t(key) }}</dt><dd>{{ value }}</dd></div>
+        <div class="packages"><dt>{{ t('page.more.packages') }}</dt><dd v-if="!packages.length">{{ t('page.more.packages.none') }}</dd><dd v-for="p in packages" :key="p.line" :title="p.line"><b>{{ p.name }}</b> {{ p.version }}</dd></div>
+      </dl>
       <p class="acts links">
         <a v-if="me.code" class="go quiet" :href="me.code" target="_blank" rel="noopener">{{ t('page.source') }}</a>
         <a v-if="me.url" class="go quiet" :href="me.url" target="_blank" rel="noopener">{{ t('page.website') }}</a>
@@ -961,8 +999,187 @@ onBeforeUnmount(() => {
 
 .workout {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(20.5rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: dense;
   gap: .8rem;
+}
+
+@media (max-width:68rem) {
+  .workout {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width:46rem) {
+  .workout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* No times, so what it does stands there instead. */
+
+.workout .chores :is(td, th):nth-child(2) {
+  color: var(--muted);
+  text-align: left;
+  white-space: normal;
+}
+
+.workout .chores td:last-child {
+  color: var(--ink);
+}
+
+/* Some languages have long words for these. */
+@media (max-width:68rem) {
+  .workout thead th:first-child {
+    font-size: .9rem;
+    overflow-wrap: anywhere;
+  }
+}
+
+/* The very first answer is one click away. The rest needs the room. */
+@media (max-width:30rem) {
+  .workout table:not(.chores) :is(th, td):nth-child(3) {
+    display: none;
+  }
+
+  .workout table {
+    padding-inline: .5rem;
+    border-spacing: .35rem 0;
+  }
+
+  .workout thead th:not(:first-child) {
+    font-size: .66rem;
+    white-space: normal;
+  }
+}
+
+.workout .chores tbody tr {
+  height: 2.3rem;
+}
+
+.workout tbody tr {
+  cursor: pointer;
+}
+
+.workout tbody button {
+  min-height: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.workout tbody tr:is(:hover, .on) :is(button, td) {
+  color: var(--teal);
+}
+
+.popup h2 small {
+  text-transform: none;
+}
+
+/* The program stands in the middle. Beside it are the two it can turn into. */
+.one-job header {
+  gap: 1rem;
+  margin-bottom: .2rem;
+}
+
+.one-job h2 {
+  text-align: center;
+}
+
+.one-job h2 i {
+  display: block;
+  margin-top: .2rem;
+  color: var(--muted);
+  font: 700 .74rem/1 var(--body);
+  letter-spacing: .08em;
+  font-variant-numeric: tabular-nums;
+}
+
+.turn.go {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .6rem;
+  width: 10.4rem;
+  min-height: 2.5rem;
+  margin: 0;
+  padding: .3rem .9rem;
+  font-size: .95rem;
+}
+
+.turn span {
+  flex: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  text-align: center;
+}
+
+.turn.next svg {
+  order: 1;
+}
+
+.turn svg,
+.job .step svg {
+  flex: none;
+  width: 1.15rem;
+  height: 1.15rem;
+  fill: var(--teal);
+  filter: drop-shadow(0 0 4px var(--glow));
+}
+
+@media (prefers-reduced-motion:no-preference) {
+  @media (hover:hover) {
+    :is(.turn, .step):hover svg {
+      animation: arrow-nudge .5s ease-in-out infinite alternate;
+    }
+  }
+
+  .prev { --to: -.3rem 0; }
+  .next { --to: .3rem 0; }
+  .step.up { --to: 0 -.18rem; }
+  .step.down { --to: 0 .2rem; }
+
+  @keyframes arrow-nudge {
+    to { translate: var(--to); }
+  }
+}
+
+/* On a phone the title has the first line, and the buttons the second. */
+@media (max-width:45rem) {
+  .one-job header {
+    flex-wrap: wrap;
+    gap: .5rem;
+    margin-bottom: .6rem;
+  }
+
+  .one-job h2 {
+    order: -2;
+    flex: 1 0 calc(100% - 4rem);
+    text-align: left;
+  }
+
+  .one-job .shut {
+    order: -1;
+  }
+
+  .turn.go {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+}
+
+.one-job h2 > span {
+  display: block;
+}
+
+.job.roomy {
+  --tall: min(44rem, 100dvh - 8rem);
+  margin-top: .7rem;
 }
 
 .workout table {
@@ -1008,15 +1225,51 @@ onBeforeUnmount(() => {
 
 .workout .meter {
   display: block;
-  min-width: 4.5rem;
+  width: 5rem;
   margin: .1rem 0 .35rem;
 }
 
 .extras {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: .3rem 1.4rem;
   margin: 0;
+}
+
+.extras .packages {
+  grid-column: 1/-1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: .35rem;
+}
+
+.extras .packages dt {
+  width: 100%;
+}
+
+.extras .packages dd[title] {
+  padding: .1rem .55rem;
+  border: 1px solid var(--border);
+  border-radius: .4rem;
+  background: var(--card);
+  color: var(--muted);
+  font-size: .82rem;
+}
+
+.extras .packages b {
+  color: var(--ink);
+}
+
+@media (max-width:58rem) {
+  .extras {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+@media (max-width:30rem) {
+  .extras {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .extras div {
